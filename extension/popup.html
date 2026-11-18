@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tab Leveler</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>Tab Leveler</h1>
+    <button id="toggle" class="switch" role="switch" aria-checked="false" aria-label="Level this tab"><span></span></button>
+  </header>
+  <p id="hint" class="hint">Level this tab's audio. Quiet parts come up, loud ads come down.</p>
+
+  <section id="meters" aria-live="off">
+    <div class="row"><span>Tab loudness</span><b id="in">–</b></div>
+    <div class="bar"><i id="inBar"></i><em id="targetMark"></em></div>
+    <div class="row"><span>Leveler gain</span><b id="gain">–</b></div>
+    <div class="bar center"><i id="gainBar"></i></div>
+    <div class="row"><span>Peak limiter</span><b id="lim">–</b></div>
+  </section>
+
+  <label class="target">
+    <span>Target loudness <b id="targetVal">-18 LUFS</b></span>
+    <input id="target" type="range" min="-28" max="-12" step="1" value="-18">
+    <small><span>Quieter</span><span>Louder</span></small>
+  </label>
+
+  <p id="error" class="error" hidden></p>
+  <footer>Processed on your device. <span id="latency"></span></footer>
+  <script src="popup.js" type="module"></script>
+</body>
+</html>

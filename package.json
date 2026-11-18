@@ -1,0 +1,13 @@
+{
+  "name": "tab-leveler",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "wasm": "node tools/copy-wasm.mjs",
+    "test": "node tools/copy-wasm.mjs && node extension/tests/worklet.test.mjs",
+    "zip": "node tools/copy-wasm.mjs && node tools/zip.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.48.2"
+  }
+}

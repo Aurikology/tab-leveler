@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>leveler harness</title>
+<script type="module">
+  import { createLevelerNode } from "../audio.js";
+
+  window.runLeveler = async () => {
+    const rate = 48000, seconds = 12;
+    const ac = new OfflineAudioContext(2, rate * seconds, rate);
+    // mono source on purpose: a 440 Hz tone, quiet for 6 s then loud for 6 s
+    const osc = new OscillatorNode(ac, { frequency: 440 });
+    const amp = new GainNode(ac, { gain: 0.03 });
+    amp.gain.setValueAtTime(0.7, 6);
+    const merger = new ChannelMergerNode(ac, { numberOfInputs: 1 });
+    const node = await createLevelerNode(ac, { target: -18, base: new URL("../", location.href) });
+    osc.connect(amp).connect(merger).connect(node).connect(ac.destination);
+    osc.start();
+    const t0 = performance.now();
+    const buf = await ac.startRendering();
+    const ms = performance.now() - t0;
+    const L = buf.getChannelData(0), R = buf.getChannelData(1);
+    const peakIn = (a, b) => { let p = 0; for (let i = a * rate; i < b * rate; i++) p = Math.max(p, Math.abs(L[i])); return p; };
+    let maxPeak = 0, same = true;
+    for (let i = 0; i < L.length; i++) {
+      maxPeak = Math.max(maxPeak, Math.abs(L[i]), Math.abs(R[i]));
+      if (L[i] !== R[i]) same = false;
+    }
+    return { quietPeak: peakIn(5, 6), loudPeak: peakIn(11, 12), maxPeak, rightMatchesLeft: same, ms };
+  };
+</script>
