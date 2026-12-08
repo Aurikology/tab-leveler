@@ -1,0 +1,73 @@
+# Tab Leveler
+
+[![ci](https://github.com/Aurikology/tab-leveler/actions/workflows/ci.yml/badge.svg)](https://github.com/Aurikology/tab-leveler/actions/workflows/ci.yml)
+
+A Chrome extension that evens out loudness across tabs: quiet videos come up and loud ads come down. The audio is measured and levelled on your own device by a C++ DSP core compiled to WebAssembly.
+
+**Status:** steps 1-3 of 6 are done: the DSP core, the WASM build and the MV3 extension. Still to do: a live check in desktop Chrome, the store listing with a privacy policy, and Chrome Web Store review.
+
+## How it works
+
+```
+toolbar click ─► popup ─► chrome.tabCapture stream id ─► offscreen document
+                                                         │
+                       MediaStream ─► AudioWorkletNode (worklet.js, audio thread)
+                                          │  128-frame blocks copied into WASM memory
+                                          ▼
+                     leveler.wasm  (C++17, no JS glue, 37.6 KB)
+                       ├─ BS.1770-4 / EBU R128 loudness meter (K-weighting, gated)
+                       ├─ leveler: gain toward the target LUFS, +12 dB boost cap, -24 dB cut cap,
+                       │           held below a -50 LUFS gate so silence and room noise stay quiet
+                       └─ look-ahead peak limiter: -1 dBFS ceiling, 5 ms look-ahead (240 frames at 48 kHz)
+                                          │
+                                          ▼
+                                   speakers  +  meters back to the popup every 100 ms
+```
+
+- **Meter.** The K-weighting filters are computed from BS.1770-4 for any sample rate, then momentary (400 ms), short-term (3 s) and integrated loudness, using the -70 LUFS absolute gate and the -10 LU relative gate.
+- **Leveler.** It moves the gain toward `target - short-term loudness`. Gain falls in about 0.3 s when a tab gets louder and rises over about 2 s when it gets quieter. When the 400 ms reading jumps 6 LU above the 3 s reading (an ad, a jump scare), the leveler follows the 400 ms reading until the 3 s one catches up. Otherwise speech would make it pump.
+- **Limiter.** It keeps a sliding minimum of the gain each frame needs, then averages that over the look-ahead window. The output never passes the ceiling, and the gain ramps instead of stepping, so it does not click (see `dsp/include/leveler.hpp`).
+- **No allocation in the audio path** after construction, in both the C++ and the worklet.
+
+## Privacy
+
+- **Permissions:** `tabCapture` (the audio of the tab you click it on), `offscreen` (to play that audio) and `storage` (your target level).
+- **No host permissions and no network access.** Audio never leaves the device.
+- The CSP allows `wasm-unsafe-eval` so the bundled `leveler.wasm` can be compiled. It loads no remote code.
+
+## Build and test
+
+| | Windows | Linux / macOS |
+|---|---|---|
+| DSP + 34 tests | `dsp\build.cmd` (VS Build Tools) | `bash dsp/build.sh` (CMake, GCC/Clang) |
+| WASM + parity check | `dsp\build-wasm.cmd` (emsdk) | `bash dsp/build-wasm.sh` (em++ on PATH) |
+| Extension audio path | `npm test` | `npm test` |
+
+`npm test` copies `dsp/out/leveler.wasm` into `extension/`. Then it renders the shipped worklet in headless Chromium through Playwright, using an `OfflineAudioContext`. To try the extension, open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick `extension/`.
+
+## What is verified, and how
+
+CI ([ci.yml](.github/workflows/ci.yml)) runs all three steps on every push. The numbers below are from CI on Ubuntu 24.04 and match the local Windows build.
+
+| Claim | Evidence |
+|---|---|
+| The meter is BS.1770-4 / EBU R128 | K-weighting coefficients match BS.1770-4. EBU Tech 3341 cases 1-5 are within ±0.1 LU at 44.1 and 48 kHz. The cases are synthesized from their definitions, not the official WAV files |
+| The leveler does its job | A -30 LUFS tab is lifted to the -18 target. A -6 LUFS tab is cut to it. A -40 LUFS tab stops at -28 (the +12 dB cap). A sudden +20 dB jump is back near the target within 1.5 s. A noise floor below -50 LUFS is never boosted |
+| The limiter holds the ceiling | A full-scale noise burst peaks at 0.8913 (-1 dBFS) or less, even during a jump before the gain has fallen |
+| WASM = native | The same 10 s stereo programme gives max \|wasm − native\| = **0**: bit-identical, on both MSVC and GCC |
+| Fast enough for the audio thread | 10 s of stereo processed in 47 ms: **211x real time** |
+| The shipped worklet works in Chromium | A quiet tone (-30.5 dBFS) is lifted to -19.2 dBFS, and a loud tone (-3.1 dBFS) is cut to -17.3. Output never passes -1.00 dBFS, and mono tabs play on both channels |
+
+**Not verified yet:** listening to a real tab in desktop Chrome. The real `tabCapture` path needs a click on the toolbar icon, which the headless test can't make. It has also not been through Chrome Web Store review.
+
+## Layout
+
+```
+dsp/        C++ core (include/, src/), native tests, WASM entry points, build scripts
+extension/  manifest.json, popup, background service worker, offscreen document, AudioWorklet
+tools/      copy-wasm.mjs, icon generator
+```
+
+## License
+
+No licence has been chosen yet, so all rights are reserved.
