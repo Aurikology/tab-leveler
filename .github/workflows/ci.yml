@@ -1,0 +1,27 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: DSP (GCC, -Werror) and its 34 tests
+        run: bash dsp/build.sh
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: "7.0.0"  # same as the local emsdk the parity was first checked with
+      - name: WASM build and parity with the native build
+        run: bash dsp/build-wasm.sh
+      - name: Install Playwright Chromium
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Extension audio path in headless Chromium
+        run: npm test
