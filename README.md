@@ -70,4 +70,4 @@ tools/      copy-wasm.mjs, icon generator
 
 ## License
 
-No licence has been chosen yet, so all rights are reserved.
+[MIT](LICENSE)
