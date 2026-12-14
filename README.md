@@ -4,6 +4,16 @@
 
 A Chrome extension that evens out loudness across tabs: quiet videos come up and loud ads come down. The audio is measured and levelled on your own device by a C++ DSP core compiled to WebAssembly.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/level-dark.svg">
+  <img alt="Loudness over 30 seconds of a synthetic test programme, before and after the leveler: quiet talk at -39 LUFS is lifted to -27, a loud ad at -9 LUFS is brought to the -18 target, music after the ad recovers to the target over about 6 seconds, and silence stays silent." src="docs/img/level-light.svg" width="100%">
+</picture>
+
+**What the chart shows,** measured from [the trace](docs/data/level-trace.csv) of the real C++ core (`dsp/tests/trace.cpp`; the input is a synthetic test programme, not a recording):
+- **The loud ad** (-9 LUFS in) is held within 1 LU of the -18 target from 1.4 s after it starts.
+- **Quiet talk** (-38.9 LUFS) comes up to -27.3. The +12 dB boost cap stops it there on purpose, so very quiet tabs are not pumped up with their noise.
+- **Two weaknesses, measured, and the next things to fix.** For the first 0.6 s of the ad the output is *louder* than the input (peak -5.1 LUFS), because the +12 dB boost carried over from the quiet talk is still applied when the ad starts; the limiter keeps peaks under -1 dBFS, but loudness still jumps. And after the ad, the music comes out at -32 LUFS and takes 5.8 s to get within 3 LU of the target, because the gain rises on a 2 s time constant. A faster boost release toward the target, and a gain cut on the first loud block before the 400 ms meter fills, are the candidates. Separately, in the first 3 s of a pause the gain creeps up, because the 3 s reading still includes the music; it is harmless on silence, but the gate should hold the gain whenever the 400 ms reading is below it.
+
 **Status:** steps 1-3 of 6 are done: the DSP core, the WASM build and the MV3 extension. Still to do: a live check in desktop Chrome, the store listing with a privacy policy, and Chrome Web Store review.
 
 ## How it works
