@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tab Leveler: live demo</title>
+<meta name="description" content="The Tab Leveler C++ loudness DSP, compiled to WebAssembly and running in your browser. Hear a loud ad brought down and quiet talk brought up.">
+<style>
+  :root { --bg:#fbfbfa; --fg:#1d1d1b; --mute:#6b6b66; --line:#e3e2de; --in:#b4542f; --out:#2f6db4; --card:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151514; --fg:#ecebe7; --mute:#9a9993; --line:#2f2e2b; --in:#e08a63; --out:#76a8e6; --card:#1d1d1b; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 40px 20px 64px; }
+  h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .lead { color: var(--mute); margin: 0 0 28px; max-width: 62ch; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+  .controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:14px; }
+  button, label.file { font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; }
+  button.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  button[aria-pressed="true"] { background: var(--out); color: #fff; border-color: var(--out); }
+  button:disabled { opacity: .45; cursor: default; }
+  input[type=file] { display: none; }
+  .legend { display:flex; gap:18px; font-size:13px; color:var(--mute); margin: 4px 0 8px; }
+  .sw { display:inline-block; width:14px; height:3px; vertical-align:middle; margin-right:6px; border-radius:2px; }
+  canvas { width:100%; height:300px; display:block; }
+  .stats { display:grid; grid-template-columns: repeat(auto-fit, minmax(170px,1fr)); gap:10px; margin-top:14px; }
+  .stat { border-top: 1px solid var(--line); padding-top: 8px; }
+  .stat b { display:block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 13px; color: var(--mute); }
+  #status { font-size: 13px; color: var(--mute); min-height: 1.5em; }
+  footer { margin-top: 28px; font-size: 13px; color: var(--mute); }
+  a { color: var(--out); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tab Leveler, live</h1>
+  <p class="lead">This page runs the extension's own C++ loudness core (BS.1770 meter, leveler and look-ahead limiter), compiled to WebAssembly, in your browser. Press play and switch the leveler on and off: the loud ad comes down to the target and quiet talk comes up. You can also level a file of your own. Nothing is uploaded.</p>
+
+  <div class="card">
+    <div class="controls">
+      <button id="play" class="primary" disabled>Play</button>
+      <button id="toggle" aria-pressed="true" disabled>Leveler: on</button>
+      <label class="file" for="file">Level your own audio file</label>
+      <input id="file" type="file" accept="audio/*">
+      <span id="status">Loading the WebAssembly core...</span>
+    </div>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--in)"></i>Input loudness</span>
+      <span><i class="sw" style="background:var(--out)"></i>After the leveler</span>
+      <span><i class="sw" style="background:var(--mute)"></i>Target, -18 LUFS</span>
+    </div>
+    <canvas id="chart" width="1640" height="600" aria-label="Momentary loudness over time, before and after the leveler"></canvas>
+    <div class="stats" id="stats"></div>
+  </div>
+
+  <footer>
+    Loudness is momentary (400 ms) LUFS, measured by a second copy of the same meter on the output.
+    The built-in clip is the repo's synthetic 30 s test programme (quiet talk, a loud ad, music, silence), the same one the README chart uses.
+    <a href="https://github.com/Aurikology/tab-leveler">Source on GitHub</a>.
+  </footer>
+</main>
+<script type="module" src="demo.js"></script>
+</body>
+</html>

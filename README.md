@@ -4,6 +4,8 @@
 
 A Chrome extension that evens out loudness across tabs: quiet videos come up and loud ads come down. The audio is measured and levelled on your own device by a C++ DSP core compiled to WebAssembly.
 
+**[Try it live in your browser](https://aurikology.github.io/tab-leveler/)**: the same WASM core levels a test clip or your own audio file, and you can switch it on and off while it plays.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/level-dark.svg">
   <img alt="Loudness over 30 seconds of a synthetic test programme, before and after the leveler: quiet talk at -39 LUFS is lifted to -27, a loud ad at -9 LUFS is brought to the -18 target, music after the ad recovers to the target over about 6 seconds, and silence stays silent." src="docs/img/level-light.svg" width="100%">
