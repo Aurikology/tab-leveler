@@ -183,6 +183,26 @@ void levelerBehaviour() {
         check(worstAfter <= 3.0, rb);
     }
 
+    // Pause after music: the 3 s reading still includes the music for 3 s, so the gain used to
+    // creep up through the first seconds of silence (5.1 -> 9.9 dB on the README trace). Whenever
+    // the 400 ms reading is below the gate, the gain must hold where it was.
+    {
+        tl::Leveler lev(R, 2);
+        std::size_t t = 0;
+        double atStart = 0, lo = 1e9, hi = -1e9;
+        stream(R, 10, sine(R, -28, 330), [&](float* const* p, std::size_t n) { lev.process(p, n); }, t);
+        stream(R, 0.5, [](std::size_t) { return 0.0; }, [&](float* const* p, std::size_t n) { lev.process(p, n); }, t);
+        atStart = lev.gainDb();  // the 400 ms reading has fallen below the gate by now
+        stream(R, 4, [](std::size_t) { return 0.0; }, [&](float* const* p, std::size_t n) {
+            lev.process(p, n);
+            lo = std::min(lo, lev.gainDb());
+            hi = std::max(hi, lev.gainDb());
+        }, t);
+        char pb[160];
+        std::snprintf(pb, sizeof pb, "gain holds through a pause (%.2f dB at the start, %.2f..%.2f during)", atStart, lo, hi);
+        check(hi - lo <= 0.1 && std::fabs(hi - atStart) <= 0.1, pb);
+    }
+
     // Full-scale noise burst after silence: the limiter alone has to catch it.
     std::mt19937 rng(7);
     std::uniform_real_distribution<double> u(-1.0, 1.0);

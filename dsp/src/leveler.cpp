@@ -137,7 +137,15 @@ Leveler::Leveler(double rate, int channels, LevelerSettings s)
 void Leveler::updateTarget() {
     const double st = meter_.shortTerm();
     const double mo = meter_.momentary();
-    if (st <= s_.gateLufs && mo <= s_.gateLufs) return;  // silence or noise floor: hold the gain
+    // Silence or the noise floor: hold the gain where it is. The 400 ms reading decides, because
+    // the 3 s one still includes the content before a pause for 3 s and used to lift the gain
+    // through the first seconds of every pause.
+    if (mo <= s_.gateLufs) {
+        targetDb_ = gainDb_;
+        dropBlocks_ = 0;
+        dropping_ = false;
+        return;
+    }
     // A sudden jump (an ad, a jump scare) is followed on the 400 ms reading until the 3 s reading
     // has caught up; otherwise the 3 s reading drives the gain so speech does not make it pump.
     // Without the latch the leveler hands back to the 3 s reading half-way up and stalls loud.
