@@ -42,6 +42,9 @@ public:
     // Planar input: ch[c][i] for i < frames.
     void process(const float* const* ch, std::size_t frames);
 
+    // LUFS of the sub-block being filled once it holds minFrames, else of the last finished one.
+    // Lets the leveler react to a loud onset within milliseconds, not one 100 ms sub-block later.
+    double recent(std::size_t minFrames) const;
     double momentary() const;   // LUFS over the last 400 ms
     double shortTerm() const;   // LUFS over the last 3 s
     double integrated() const;  // gated LUFS since reset()
@@ -74,6 +77,12 @@ struct LevelerSettings {
     double attackSec = 0.3;        // how fast gain falls when content gets louder
     double releaseSec = 2.0;       // how fast gain rises when content gets quieter
     double jumpLu = 6.0;           // momentary above short-term by this much = sudden jump, react at once
+    // Onset guard: if the newest audio (at least onsetWindowMs of it), at the current gain, would come
+    // out this far above the target, cut toward the target at onsetAttackSec instead of waiting for
+    // the 400 ms reading to fill. Without it a loud ad after a quiet tab played louder than the ad.
+    double onsetLu = 10.0;
+    double onsetAttackSec = 0.03;
+    double onsetWindowMs = 10.0;
     double ceilingDbfs = -1.0;     // limiter ceiling
     double lookaheadMs = 5.0;      // limiter look-ahead, which is also the added latency
     double limiterReleaseMs = 80.0;
@@ -97,6 +106,7 @@ public:
 
 private:
     void updateTarget();
+    void checkOnset();
 
     double rate_;
     int channels_;
@@ -104,7 +114,10 @@ private:
     LoudnessMeter meter_;
     double gainDb_ = 0, targetDb_ = 0;
     bool jumping_ = false;
-    double attackCoef_, releaseCoef_;
+    bool onset_ = false;        // latched: from an onset until the gain has reached onsetDb_
+    double onsetDb_ = 0;
+    double attackCoef_, releaseCoef_, onsetCoef_;
+    std::size_t onsetMinFrames_;
 
     // Look-ahead limiter. For each frame t: m[t] = min required gain over the last L+1 frames
     // (sliding minimum), r[t] = min(m[t], r[t-1] + release), and the gain applied to the frame

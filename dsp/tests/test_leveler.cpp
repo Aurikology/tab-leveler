@@ -125,6 +125,33 @@ void levelerBehaviour() {
     near(ad.outMomentary, -18.0, 1.5, "sudden +20 dB jump is back near target within 1.5 s");
     check(ad.peak <= ceiling + 1e-6, "sudden jump: output never exceeds the ceiling, even before the gain falls");
 
+    // Onset guard: a quiet tab has pushed the gain to +12 dB when a loud ad starts. The ad must
+    // never come out louder than it went in, and must be within 3 LU of target 0.6 s in.
+    // Before the guard the output peaked 4 LU above the ad's own level (-5.1 vs -9 LUFS).
+    {
+        tl::Leveler lev(R, 2);
+        tl::LoudnessMeter out(R, 2, false);
+        std::size_t t = 0;
+        double peakOut = -200, at600 = 0;
+        auto run = [&](const Gen& g, double sec, bool watch) {
+            stream(R, sec, g, [&](float* const* p, std::size_t n) {
+                lev.process(p, n);
+                out.process(p, n);
+                if (watch && out.subBlockReady()) {
+                    peakOut = std::max(peakOut, out.momentary());
+                    if (std::fabs(static_cast<double>(t) / R - 10.6) < 0.05) at600 = out.momentary();
+                }
+            }, t);
+        };
+        run(sine(R, -40), 10, false);
+        run(sine(R, -10), 2, true);
+        char ob[160];
+        std::snprintf(ob, sizeof ob, "loud ad after a quiet tab never comes out louder than it went in "
+                      "(peak %.2f LUFS, ad -10)", peakOut);
+        check(peakOut <= -10.0 + 0.5, ob);
+        near(at600, -18.0, 3.0, "loud ad after a quiet tab is within 3 LU of target 0.6 s in");
+    }
+
     // Full-scale noise burst after silence: the limiter alone has to catch it.
     std::mt19937 rng(7);
     std::uniform_real_distribution<double> u(-1.0, 1.0);

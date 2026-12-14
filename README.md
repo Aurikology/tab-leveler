@@ -10,9 +10,10 @@ A Chrome extension that evens out loudness across tabs: quiet videos come up and
 </picture>
 
 **What the chart shows,** measured from [the trace](docs/data/level-trace.csv) of the real C++ core (`dsp/tests/trace.cpp`; the input is a synthetic test programme, not a recording):
-- **The loud ad** (-9 LUFS in) is held within 1 LU of the -18 target from 1.4 s after it starts.
+- **The loud ad** (-9 LUFS in) is within 1 LU of the -18 target 0.5 s after it starts, and never comes out louder than it went in (peak -13.7 LUFS). Before the onset guard (below) it peaked at -5.1 LUFS, *louder* than the ad itself, and took 1.4 s to settle.
 - **Quiet talk** (-38.9 LUFS) comes up to -27.3. The +12 dB boost cap stops it there on purpose, so very quiet tabs are not pumped up with their noise.
-- **Two weaknesses, measured, and the next things to fix.** For the first 0.6 s of the ad the output is *louder* than the input (peak -5.1 LUFS), because the +12 dB boost carried over from the quiet talk is still applied when the ad starts; the limiter keeps peaks under -1 dBFS, but loudness still jumps. And after the ad, the music comes out at -32 LUFS and takes 5.8 s to get within 3 LU of the target, because the gain rises on a 2 s time constant. A faster boost release toward the target, and a gain cut on the first loud block before the 400 ms meter fills, are the candidates. Separately, in the first 3 s of a pause the gain creeps up, because the 3 s reading still includes the music; it is harmless on silence, but the gate should hold the gain whenever the 400 ms reading is below it.
+- **The onset guard.** The 400 ms meter lags a sudden loud onset, so a quiet tab's +12 dB boost used to play over the first half-second of an ad. Now every 128-frame block (2.7 ms) also checks the newest audio, 10 ms or more of it: if it would come out more than 10 LU above the target at the current gain, the gain is cut toward the target with a 30 ms attack, latched until it gets there. The 10 LU margin keeps ordinary speech peaks from triggering it: the quiet-talk segment comes out identical (-27.34 LUFS, same spread). A test fails on the old code (peak -2.7 LUFS) and passes now.
+- **Still to fix, measured.** After the ad, the music comes out at -32 LUFS and takes 5.8 s to get within 3 LU of the target, because the gain rises on a 2 s time constant; a faster release while the output is far below the target is the candidate. Separately, in the first 3 s of a pause the gain creeps up, because the 3 s reading still includes the music; it is harmless on silence, but the gate should hold the gain whenever the 400 ms reading is below it.
 
 **Status:** steps 1-3 of 6 are done: the DSP core, the WASM build and the MV3 extension. Still to do: a live check in desktop Chrome, the store listing with a privacy policy, and Chrome Web Store review.
 
@@ -24,7 +25,7 @@ toolbar click ─► popup ─► chrome.tabCapture stream id ─► offscreen d
                        MediaStream ─► AudioWorkletNode (worklet.js, audio thread)
                                           │  128-frame blocks copied into WASM memory
                                           ▼
-                     leveler.wasm  (C++17, no JS glue, 37.6 KB)
+                     leveler.wasm  (C++17, no JS glue, 38.2 KB)
                        ├─ BS.1770-4 / EBU R128 loudness meter (K-weighting, gated)
                        ├─ leveler: gain toward the target LUFS, +12 dB boost cap, -24 dB cut cap,
                        │           held below a -50 LUFS gate so silence and room noise stay quiet
@@ -49,7 +50,7 @@ toolbar click ─► popup ─► chrome.tabCapture stream id ─► offscreen d
 
 | | Windows | Linux / macOS |
 |---|---|---|
-| DSP + 34 tests | `dsp\build.cmd` (VS Build Tools) | `bash dsp/build.sh` (CMake, GCC/Clang) |
+| DSP + 36 tests | `dsp\build.cmd` (VS Build Tools) | `bash dsp/build.sh` (CMake, GCC/Clang) |
 | WASM + parity check | `dsp\build-wasm.cmd` (emsdk) | `bash dsp/build-wasm.sh` (em++ on PATH) |
 | Extension audio path | `npm test` | `npm test` |
 
