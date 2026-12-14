@@ -77,6 +77,13 @@ struct LevelerSettings {
     double attackSec = 0.3;        // how fast gain falls when content gets louder
     double releaseSec = 2.0;       // how fast gain rises when content gets quieter
     double jumpLu = 6.0;           // momentary above short-term by this much = sudden jump, react at once
+    // Drop: the mirror of a jump. When the 400 ms reading stays this far below the 3 s one for
+    // dropHoldSec (an ad has ended and quieter content follows), follow the 400 ms reading and rise
+    // at fastReleaseSec. Without it the 3 s reading held the ad for 3 s and the music after an ad
+    // came out ~14 LU low for 5.8 s. The hold keeps speech pauses (shorter) from triggering it.
+    double dropLu = 6.0;
+    double dropHoldSec = 0.5;
+    double fastReleaseSec = 0.4;
     // Onset guard: if the newest audio (at least onsetWindowMs of it), at the current gain, would come
     // out this far above the target, cut toward the target at onsetAttackSec instead of waiting for
     // the 400 ms reading to fill. Without it a loud ad after a quiet tab played louder than the ad.
@@ -114,9 +121,12 @@ private:
     LoudnessMeter meter_;
     double gainDb_ = 0, targetDb_ = 0;
     bool jumping_ = false;
+    bool dropping_ = false;     // latched: a sustained drop, until the 3 s reading has caught up
+    int dropBlocks_ = 0;        // consecutive 100 ms sub-blocks with momentary dropLu below short-term
     bool onset_ = false;        // latched: from an onset until the gain has reached onsetDb_
     double onsetDb_ = 0;
-    double attackCoef_, releaseCoef_, onsetCoef_;
+    double attackCoef_, releaseCoef_, fastReleaseCoef_, onsetCoef_;
+    int dropHoldBlocks_;
     std::size_t onsetMinFrames_;
 
     // Look-ahead limiter. For each frame t: m[t] = min required gain over the last L+1 frames
