@@ -72,6 +72,11 @@ double LoudnessMeter::energyOver(std::size_t n) const {
     return sum / static_cast<double>(n);
 }
 
+double LoudnessMeter::recent(std::size_t minFrames) const {
+    if (accFrames_ >= std::max<std::size_t>(minFrames, 1))
+        return energyToLufs(acc_ / static_cast<double>(accFrames_));
+    return energyToLufs(energyOver(1));
+}
 double LoudnessMeter::momentary() const { return energyToLufs(energyOver(4)); }
 double LoudnessMeter::shortTerm() const { return energyToLufs(energyOver(30)); }
 
@@ -116,6 +121,8 @@ Leveler::Leveler(double rate, int channels, LevelerSettings s)
       meter_(rate, channels, /*keepIntegratedHistory=*/false),
       attackCoef_(std::exp(-1.0 / (s.attackSec * rate))),
       releaseCoef_(std::exp(-1.0 / (s.releaseSec * rate))),
+      onsetCoef_(std::exp(-1.0 / (s.onsetAttackSec * rate))),
+      onsetMinFrames_(static_cast<std::size_t>(std::lround(s.onsetWindowMs * rate / 1000.0))),
       lookahead_(std::max<std::size_t>(1, static_cast<std::size_t>(std::lround(s.lookaheadMs * rate / 1000.0)))),
       delay_(channels_, std::vector<float>(lookahead_ + 1, 0.0f)),
       qVal_(lookahead_ + 2, 1.0),
@@ -136,6 +143,20 @@ void Leveler::updateTarget() {
     else if (mo <= st + 1.0) jumping_ = false;
     const double measured = jumping_ ? mo : std::max(st, s_.gateLufs);
     targetDb_ = std::clamp(s_.targetLufs - measured, -s_.maxCutDb, s_.maxBoostDb);
+    if (onset_) targetDb_ = std::min(targetDb_, onsetDb_);  // the lagging 400 ms reading must not undo it
+}
+
+// The 400 ms reading lags a sudden loud onset by up to 400 ms, so on every call also look at the
+// newest audio alone: if it would come out far above the target at the current gain, cut now.
+void Leveler::checkOnset() {
+    const double now = meter_.recent(onsetMinFrames_);
+    if (now > s_.gateLufs && now + gainDb_ > s_.targetLufs + s_.onsetLu) {
+        const double want = std::clamp(s_.targetLufs - now, -s_.maxCutDb, s_.maxBoostDb);
+        onsetDb_ = onset_ ? std::min(onsetDb_, want) : want;
+        onset_ = true;
+    }
+    if (onset_ && gainDb_ <= onsetDb_ + 0.5) onset_ = false;  // arrived: normal leveling resumes
+    if (onset_) targetDb_ = std::min(targetDb_, onsetDb_);
 }
 
 double Leveler::limiterStep(double req) {
@@ -161,10 +182,11 @@ void Leveler::process(float* const* ch, std::size_t frames) {
     // The meter only changes its reading per 100 ms sub-block; a block of up to a few hundred
     // frames sees at most one update, so updating the target once per call is enough.
     if (meter_.subBlockReady()) updateTarget();
+    checkOnset();
 
     const std::size_t ring = lookahead_ + 1;
     for (std::size_t i = 0; i < frames; ++i) {
-        const double coef = targetDb_ < gainDb_ ? attackCoef_ : releaseCoef_;
+        const double coef = targetDb_ < gainDb_ ? (onset_ ? onsetCoef_ : attackCoef_) : releaseCoef_;
         gainDb_ = targetDb_ + (gainDb_ - targetDb_) * coef;
         const double g = dbToLin(gainDb_);
 
@@ -193,6 +215,8 @@ void Leveler::reset() {
     meter_.reset();
     gainDb_ = targetDb_ = 0;
     jumping_ = false;
+    onset_ = false;
+    onsetDb_ = 0;
     for (auto& d : delay_) std::fill(d.begin(), d.end(), 0.0f);
     writePos_ = 0;
     qHead_ = qSize_ = 0;
