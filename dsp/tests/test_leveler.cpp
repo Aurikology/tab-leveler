@@ -152,6 +152,37 @@ void levelerBehaviour() {
         near(at600, -18.0, 3.0, "loud ad after a quiet tab is within 3 LU of target 0.6 s in");
     }
 
+    // Recovery after an ad: the 3 s reading still holds the ad for 3 s after it ends, so the gain
+    // used to stay cut and the music that followed came out ~14 LU low for 5.8 s. It must be
+    // within 3 LU of target within 2 s of the ad ending, and must stay there (no overshoot).
+    {
+        tl::Leveler lev(R, 2);
+        tl::LoudnessMeter out(R, 2, false);
+        std::size_t t = 0;
+        double recovered = -1, worstAfter = 0;
+        bool fell = false;  // the 400 ms reading still holds the ad for a moment: start once it has left
+        auto run = [&](const Gen& g, double sec, bool watch) {
+            stream(R, sec, g, [&](float* const* p, std::size_t n) {
+                lev.process(p, n);
+                out.process(p, n);
+                if (!watch || !out.subBlockReady()) return;
+                const double since = static_cast<double>(t) / R - 6.0;
+                const double off = std::fabs(out.momentary() + 18.0);
+                if (off > 3.0) fell = true;
+                if (fell && recovered < 0 && off <= 3.0) recovered = since;
+                if (recovered >= 0 && since > recovered + 0.5) worstAfter = std::max(worstAfter, off);
+            }, t);
+        };
+        run(sine(R, -9), 6, false);
+        run(sine(R, -23, 330), 8, true);
+        char rb[160];
+        std::snprintf(rb, sizeof rb, "music after a loud ad is within 3 LU of target %.2f s after the ad ends "
+                      "(want <= 2.0)", recovered);
+        check(recovered >= 0 && recovered <= 2.0, rb);
+        std::snprintf(rb, sizeof rb, "after recovering it stays within 3 LU of target (worst %.2f LU)", worstAfter);
+        check(worstAfter <= 3.0, rb);
+    }
+
     // Full-scale noise burst after silence: the limiter alone has to catch it.
     std::mt19937 rng(7);
     std::uniform_real_distribution<double> u(-1.0, 1.0);

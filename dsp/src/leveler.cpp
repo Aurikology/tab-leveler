@@ -121,7 +121,9 @@ Leveler::Leveler(double rate, int channels, LevelerSettings s)
       meter_(rate, channels, /*keepIntegratedHistory=*/false),
       attackCoef_(std::exp(-1.0 / (s.attackSec * rate))),
       releaseCoef_(std::exp(-1.0 / (s.releaseSec * rate))),
+      fastReleaseCoef_(std::exp(-1.0 / (s.fastReleaseSec * rate))),
       onsetCoef_(std::exp(-1.0 / (s.onsetAttackSec * rate))),
+      dropHoldBlocks_(std::max(1, static_cast<int>(std::lround(s.dropHoldSec * 10.0)))),
       onsetMinFrames_(static_cast<std::size_t>(std::lround(s.onsetWindowMs * rate / 1000.0))),
       lookahead_(std::max<std::size_t>(1, static_cast<std::size_t>(std::lround(s.lookaheadMs * rate / 1000.0)))),
       delay_(channels_, std::vector<float>(lookahead_ + 1, 0.0f)),
@@ -141,7 +143,12 @@ void Leveler::updateTarget() {
     // Without the latch the leveler hands back to the 3 s reading half-way up and stalls loud.
     if (mo > st + s_.jumpLu) jumping_ = true;
     else if (mo <= st + 1.0) jumping_ = false;
-    const double measured = jumping_ ? mo : std::max(st, s_.gateLufs);
+    // A drop counts only above the gate (a pause in speech or silence must not lift the gain) and
+    // only once it has lasted dropHoldSec; it ends when the 3 s reading has caught up.
+    dropBlocks_ = (mo > s_.gateLufs && mo < st - s_.dropLu) ? dropBlocks_ + 1 : 0;
+    if (dropBlocks_ >= dropHoldBlocks_) dropping_ = true;
+    else if (mo <= s_.gateLufs || mo >= st - 1.0) dropping_ = false;
+    const double measured = (jumping_ || dropping_) ? mo : std::max(st, s_.gateLufs);
     targetDb_ = std::clamp(s_.targetLufs - measured, -s_.maxCutDb, s_.maxBoostDb);
     if (onset_) targetDb_ = std::min(targetDb_, onsetDb_);  // the lagging 400 ms reading must not undo it
 }
@@ -186,7 +193,8 @@ void Leveler::process(float* const* ch, std::size_t frames) {
 
     const std::size_t ring = lookahead_ + 1;
     for (std::size_t i = 0; i < frames; ++i) {
-        const double coef = targetDb_ < gainDb_ ? (onset_ ? onsetCoef_ : attackCoef_) : releaseCoef_;
+        const double coef = targetDb_ < gainDb_ ? (onset_ ? onsetCoef_ : attackCoef_)
+                                                : (dropping_ ? fastReleaseCoef_ : releaseCoef_);
         gainDb_ = targetDb_ + (gainDb_ - targetDb_) * coef;
         const double g = dbToLin(gainDb_);
 
@@ -215,6 +223,8 @@ void Leveler::reset() {
     meter_.reset();
     gainDb_ = targetDb_ = 0;
     jumping_ = false;
+    dropping_ = false;
+    dropBlocks_ = 0;
     onset_ = false;
     onsetDb_ = 0;
     for (auto& d : delay_) std::fill(d.begin(), d.end(), 0.0f);

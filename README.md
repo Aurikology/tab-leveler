@@ -8,14 +8,15 @@ A Chrome extension that evens out loudness across tabs: quiet videos come up and
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/level-dark.svg">
-  <img alt="Loudness over 30 seconds of a synthetic test programme, before and after the leveler: quiet talk at -39 LUFS is lifted to -27, a loud ad at -9 LUFS is brought to the -18 target, music after the ad recovers to the target over about 6 seconds, and silence stays silent." src="docs/img/level-light.svg" width="100%">
+  <img alt="Loudness over 30 seconds of a synthetic test programme, before and after the leveler: quiet talk at -39 LUFS is lifted to -27, a loud ad at -9 LUFS is brought to the -18 target, music after the ad is back within 3 LU of the target 1.7 seconds after the ad ends, and silence stays silent." src="docs/img/level-light.svg" width="100%">
 </picture>
 
 **What the chart shows,** measured from [the trace](docs/data/level-trace.csv) of the real C++ core (`dsp/tests/trace.cpp`; the input is a synthetic test programme, not a recording):
 - **The loud ad** (-9 LUFS in) is within 1 LU of the -18 target 0.5 s after it starts, and never comes out louder than it went in (peak -13.7 LUFS). Before the onset guard (below) it peaked at -5.1 LUFS, *louder* than the ad itself, and took 1.4 s to settle.
 - **Quiet talk** (-38.9 LUFS) comes up to -27.3. The +12 dB boost cap stops it there on purpose, so very quiet tabs are not pumped up with their noise.
 - **The onset guard.** The 400 ms meter lags a sudden loud onset, so a quiet tab's +12 dB boost used to play over the first half-second of an ad. Now every 128-frame block (2.7 ms) also checks the newest audio, 10 ms or more of it: if it would come out more than 10 LU above the target at the current gain, the gain is cut toward the target with a 30 ms attack, latched until it gets there. The 10 LU margin keeps ordinary speech peaks from triggering it: the quiet-talk segment comes out identical (-27.34 LUFS, same spread). A test fails on the old code (peak -2.7 LUFS) and passes now.
-- **Still to fix, measured.** After the ad, the music comes out at -32 LUFS and takes 5.8 s to get within 3 LU of the target, because the gain rises on a 2 s time constant; a faster release while the output is far below the target is the candidate. Separately, in the first 3 s of a pause the gain creeps up, because the 3 s reading still includes the music; it is harmless on silence, but the gate should hold the gain whenever the 400 ms reading is below it.
+- **Recovery after the ad.** The 3 s reading still holds the ad for 3 s after it ends, so the music that followed used to come out at -32 LUFS and took 5.8 s to get within 3 LU of the target. Now a sustained drop (the 400 ms reading 6 LU below the 3 s reading for 0.5 s, above the gate) is followed on the 400 ms reading with a 0.4 s release: the music is within 3 LU in **1.7 s**. The 0.5 s hold keeps pauses in speech from triggering it: the quiet-talk segment is unchanged (mean -28.36 LUFS, spread 7.52 LU, before and after), and so is the ad's peak. A test fails on the old code (5.80 s) and passes now.
+- **Still to fix, measured.** In the first 3 s of a pause the gain creeps up, because the 3 s reading still includes the music; it is harmless on silence, but the gate should hold the gain whenever the 400 ms reading is below it.
 
 **Status:** steps 1-3 of 6 are done: the DSP core, the WASM build and the MV3 extension. Still to do: a live check in desktop Chrome, the store listing with a privacy policy, and Chrome Web Store review.
 
