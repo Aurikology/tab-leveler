@@ -1,0 +1,50 @@
+name: pages
+
+# Builds leveler.wasm from source (the same build and parity check as CI) and publishes the
+# live demo in site/ to GitHub Pages.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Native DSP build (needed for the parity check)
+        run: bash dsp/build.sh
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: "7.0.0"
+      - name: WASM build and parity with the native build
+        run: bash dsp/build-wasm.sh
+      - name: Assemble the site
+        run: |
+          mkdir -p _site
+          cp site/index.html site/demo.js dsp/out/leveler.wasm _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
