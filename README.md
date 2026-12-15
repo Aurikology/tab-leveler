@@ -18,7 +18,7 @@ A Chrome extension that evens out loudness across tabs: quiet videos come up and
 - **Recovery after the ad.** The 3 s reading still holds the ad for 3 s after it ends, so the music that followed used to come out at -32 LUFS and took 5.8 s to get within 3 LU of the target. Now a sustained drop (the 400 ms reading 6 LU below the 3 s reading for 0.5 s, above the gate) is followed on the 400 ms reading with a 0.4 s release: the music is within 3 LU in **1.7 s**. The 0.5 s hold keeps pauses in speech from triggering it: the quiet-talk segment is unchanged (mean -28.36 LUFS, spread 7.52 LU, before and after), and so is the ad's peak. A test fails on the old code (5.80 s) and passes now.
 - **Pauses.** The gain holds whenever the 400 ms reading is below the -50 LUFS gate. It used to follow the 3 s reading, which still includes the music for 3 s, so the gain crept from 5.5 to 9.9 dB through the first seconds of a pause. Now it stays at 5.50 dB for the whole pause, so the next sound does not start louder than it should. A test fails on the old code (10.76 to 11.83 dB) and passes now.
 
-**Status:** steps 1-3 of 6 are done: the DSP core, the WASM build and the MV3 extension. Still to do: a live check in desktop Chrome, the store listing with a privacy policy, and Chrome Web Store review.
+**Status:** steps 1-3 of 6 are done: the DSP core, the WASM build and the MV3 extension. The privacy policy for the store listing is written and published. Still to do: a live check in desktop Chrome, the rest of the store listing, and Chrome Web Store review.
 
 ## How it works
 
@@ -44,6 +44,8 @@ toolbar click ─► popup ─► chrome.tabCapture stream id ─► offscreen d
 - **No allocation in the audio path** after construction, in both the C++ and the worklet.
 
 ## Privacy
+
+The [privacy policy](https://aurikology.github.io/tab-leveler/privacy.html) is the version for the store listing. `extension/tests/privacy.test.mjs` fails if the manifest asks for any permission the policy does not explain, or if the extension's code contains a network call outside its own package.
 
 - **Permissions:** `tabCapture` (the audio of the tab you click it on), `offscreen` (to play that audio) and `storage` (your target level).
 - **No host permissions and no network access.** Audio never leaves the device.
