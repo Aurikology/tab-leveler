@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "wasm": "node tools/copy-wasm.mjs",
-    "test": "node tools/copy-wasm.mjs && node extension/tests/worklet.test.mjs",
+    "test": "node tools/copy-wasm.mjs && node extension/tests/privacy.test.mjs && node extension/tests/worklet.test.mjs",
     "zip": "node tools/copy-wasm.mjs && node tools/zip.mjs"
   },
   "devDependencies": {

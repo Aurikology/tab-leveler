@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tab Leveler: privacy policy</title>
+<meta name="description" content="Tab Leveler processes tab audio on your device. It collects, stores and sends no personal data.">
+<style>
+  :root { --bg:#fbfbfa; --fg:#1d1d1b; --mute:#6b6b66; --line:#e3e2de; --out:#2f6db4; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151514; --fg:#ecebe7; --mute:#9a9993; --line:#2f2e2b; --out:#76a8e6; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 40px 20px 64px; }
+  h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 28px 0 6px; }
+  .lead { color: var(--mute); margin: 0 0 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px 8px 0; border-top: 1px solid var(--line); }
+  th { font-weight: 600; white-space: nowrap; }
+  code { font-size: 14px; }
+  footer { margin-top: 36px; font-size: 13px; color: var(--mute); }
+  a { color: var(--out); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tab Leveler privacy policy</h1>
+  <p class="lead">Last updated 14 December 2026. Applies to the Tab Leveler extension for Chrome.</p>
+
+  <h2>The short version</h2>
+  <p>Tab Leveler changes the volume of a tab's audio on your computer. It does not collect, store, sell or send any personal data. The audio never leaves your device, and the extension makes no network requests.</p>
+
+  <h2>What it handles, and where that goes</h2>
+  <table>
+    <tr><th>Tab audio</th><td>Only for a tab you switch it on for, by clicking the extension. The audio is measured and its volume adjusted in memory, then played back. It is not recorded, saved or sent anywhere.</td></tr>
+    <tr><th>Your target level</th><td>The loudness you pick in the popup, saved with <code>chrome.storage.local</code> on your device so it is remembered next time.</td></tr>
+    <tr><th>Which tabs are on</th><td>Tab ID numbers kept in <code>chrome.storage.session</code> so the extension knows which tabs it is levelling. Chrome clears this when the browser closes. No page addresses or titles are stored.</td></tr>
+  </table>
+
+  <h2>Permissions, and why each is needed</h2>
+  <table>
+    <tr><th><code>tabCapture</code></th><td>To receive the audio of the tab you clicked the extension on.</td></tr>
+    <tr><th><code>offscreen</code></th><td>To play that audio, levelled, from a hidden extension page.</td></tr>
+    <tr><th><code>storage</code></th><td>To remember your target level and which tabs are switched on, as above.</td></tr>
+  </table>
+  <p>It requests no host permissions, so it cannot read or change the pages you visit, and it has no content scripts.</p>
+
+  <h2>What it does not do</h2>
+  <p>No analytics, no tracking, no accounts, no advertising, and no remote code: the audio engine is a WebAssembly file bundled with the extension. Nothing is shared with or sold to anyone, because nothing is collected.</p>
+
+  <h2>Checking this yourself</h2>
+  <p>The extension is open source. The <a href="https://github.com/Aurikology/tab-leveler">source code</a> includes a test that fails if the manifest asks for any other permission or if the extension's code contains a network call to anywhere outside its own package.</p>
+
+  <h2>Changes and contact</h2>
+  <p>If this policy changes, the new version will be posted on this page with a new date. Questions can be raised as an <a href="https://github.com/Aurikology/tab-leveler/issues">issue on GitHub</a>.</p>
+
+  <footer><a href="./">Live demo</a> · <a href="https://github.com/Aurikology/tab-leveler">Source on GitHub</a></footer>
+</main>
+</body>
+</html>
