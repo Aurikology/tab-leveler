@@ -1,7 +1,7 @@
 // Extracts the release zip with the system's own tool and loads it in Chromium as an extension, so
 // the file people download is what is tested: the service worker starts, the popup talks to it,
-// and leveler.wasm compiles under the manifest's CSP. Capturing a tab needs a real toolbar click,
-// so that part is not covered here.
+// and leveler.wasm compiles under the manifest's CSP. capture.test.mjs
+// covers capturing a tab.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

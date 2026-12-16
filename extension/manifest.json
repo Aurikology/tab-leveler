@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Tab Leveler",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Evens out loudness across tabs. Quiet videos come up, loud ads come down. All audio is processed on your device.",
   "minimum_chrome_version": "116",
   "permissions": ["tabCapture", "offscreen", "storage"],
