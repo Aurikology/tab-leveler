@@ -20,7 +20,7 @@ A Chrome extension that evens out loudness across tabs: quiet videos come up and
 - **Recovery after the ad.** The 3 s reading still holds the ad for 3 s after it ends, so the music that followed used to come out at -32 LUFS and took 5.8 s to get within 3 LU of the target. Now a sustained drop (the 400 ms reading 6 LU below the 3 s reading for 0.5 s, above the gate) is followed on the 400 ms reading with a 0.4 s release: the music is within 3 LU in **1.7 s**. The 0.5 s hold keeps pauses in speech from triggering it: the quiet-talk segment is unchanged (mean -28.36 LUFS, spread 7.52 LU, before and after), and so is the ad's peak. A test fails on the old code (5.80 s) and passes now.
 - **Pauses.** The gain holds whenever the 400 ms reading is below the -50 LUFS gate. It used to follow the 3 s reading, which still includes the music for 3 s, so the gain crept from 5.5 to 9.9 dB through the first seconds of a pause. Now it stays at 5.50 dB for the whole pause, so the next sound does not start louder than it should. A test fails on the old code (10.76 to 11.83 dB) and passes now.
 
-**Status:** steps 1-3 of 6 are done: the DSP core, the WASM build and the MV3 extension. The privacy policy for the store listing is written and published. Still to do: a live check in desktop Chrome, the rest of the store listing, and Chrome Web Store review.
+**Status:** steps 1-3 of 6 are done: the DSP core, the WASM build and the MV3 extension. The privacy policy for the store listing is written and published. Still to do: a listen in desktop Chrome, the rest of the store listing, and Chrome Web Store review.
 
 ## How it works
 
@@ -61,7 +61,7 @@ The [privacy policy](https://aurikology.github.io/tab-leveler/privacy.html) is t
 | WASM + parity check | `dsp\build-wasm.cmd` (emsdk) | `bash dsp/build-wasm.sh` (em++ on PATH) |
 | Extension audio path | `npm test` | `npm test` |
 
-`npm test` copies `dsp/out/leveler.wasm` into `extension/`. Then it renders the shipped worklet in headless Chromium through Playwright, using an `OfflineAudioContext`. Last, it packs `dist/tab-leveler-<version>.zip` and loads that zip in Chromium as an extension. For your own build, load `extension/` unpacked. Pushing a `v*` tag runs all of this and publishes the zip as a release ([release.yml](.github/workflows/release.yml)).
+`npm test` copies `dsp/out/leveler.wasm` into `extension/`. Then it renders the shipped worklet in headless Chromium through Playwright, using an `OfflineAudioContext`. Last, it packs `dist/tab-leveler-<version>.zip` and loads that zip in Chromium as an extension, and runs the extension on a real tab with captured audio. For your own build, load `extension/` unpacked. Pushing a `v*` tag runs all of this and publishes the zip as a release ([release.yml](.github/workflows/release.yml)).
 
 ## What is verified, and how
 
@@ -75,9 +75,10 @@ CI ([ci.yml](.github/workflows/ci.yml)) runs all three steps on every push. The 
 | WASM = native | The same 10 s stereo programme gives max \|wasm − native\| = **0**: bit-identical, on both MSVC and GCC |
 | Fast enough for the audio thread | 10 s of stereo processed in 47 ms: **211x real time** |
 | The shipped worklet works in Chromium | A quiet tone (-30.5 dBFS) is lifted to -19.2 dBFS, and a loud tone (-3.1 dBFS) is cut to -17.3. Output never passes -1.00 dBFS, and mono tabs play on both channels |
-| The release zip is a working extension | CI extracts it and loads it in Chromium: the service worker starts, the popup's target setting is saved, and `leveler.wasm` compiles under the extension's CSP. Capturing a tab needs a real toolbar click, so that step is not covered |
+| The release zip is a working extension | CI extracts it and loads it in Chromium: the service worker starts, the popup's target setting is saved, and `leveler.wasm` compiles under the extension's CSP. |
+| It levels a real tab | CI clicks the popup's toggle on a page playing a tone, and the audio goes through `tabCapture`, the offscreen document and the worklet. A tone at -33.98 LUFS is measured as -33.98 and lifted 12 dB. Turned up to -3.1 LUFS, it is cut to the -18 target. Levelling and the ON badge survive a page reload, and turning it off or closing the tab frees everything |
 
-**Not verified yet:** listening to a real tab in desktop Chrome. The real `tabCapture` path needs a click on the toolbar icon, which the headless test can't make. It has also not been through Chrome Web Store review.
+**Not verified yet:** how it sounds to a person in desktop Chrome. Automation can't click a toolbar icon, so in the real-tab test a Chromium flag grants the capture permission that click would give. It has also not been through Chrome Web Store review.
 
 ## Layout
 
