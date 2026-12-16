@@ -6,6 +6,8 @@ A Chrome extension that evens out loudness across tabs: quiet videos come up and
 
 **[Try it live in your browser](https://aurikology.github.io/tab-leveler/)**: the same WASM core levels a test clip or your own audio file, and you can switch it on and off while it plays.
 
+**Install it:** it is not on the Chrome Web Store yet. Download the zip from the [latest release](https://github.com/Aurikology/tab-leveler/releases/latest) and extract it. Then open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick the extracted folder. It needs Chrome 116 or later.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/level-dark.svg">
   <img alt="Loudness over 30 seconds of a synthetic test programme, before and after the leveler: quiet talk at -39 LUFS is lifted to -27, a loud ad at -9 LUFS is brought to the -18 target, music after the ad is back within 3 LU of the target 1.7 seconds after the ad ends, and silence stays silent." src="docs/img/level-light.svg" width="100%">
@@ -59,7 +61,7 @@ The [privacy policy](https://aurikology.github.io/tab-leveler/privacy.html) is t
 | WASM + parity check | `dsp\build-wasm.cmd` (emsdk) | `bash dsp/build-wasm.sh` (em++ on PATH) |
 | Extension audio path | `npm test` | `npm test` |
 
-`npm test` copies `dsp/out/leveler.wasm` into `extension/`. Then it renders the shipped worklet in headless Chromium through Playwright, using an `OfflineAudioContext`. To try the extension, open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick `extension/`.
+`npm test` copies `dsp/out/leveler.wasm` into `extension/`. Then it renders the shipped worklet in headless Chromium through Playwright, using an `OfflineAudioContext`. Last, it packs `dist/tab-leveler-<version>.zip` and loads that zip in Chromium as an extension. For your own build, load `extension/` unpacked. Pushing a `v*` tag runs all of this and publishes the zip as a release ([release.yml](.github/workflows/release.yml)).
 
 ## What is verified, and how
 
@@ -73,6 +75,7 @@ CI ([ci.yml](.github/workflows/ci.yml)) runs all three steps on every push. The 
 | WASM = native | The same 10 s stereo programme gives max \|wasm − native\| = **0**: bit-identical, on both MSVC and GCC |
 | Fast enough for the audio thread | 10 s of stereo processed in 47 ms: **211x real time** |
 | The shipped worklet works in Chromium | A quiet tone (-30.5 dBFS) is lifted to -19.2 dBFS, and a loud tone (-3.1 dBFS) is cut to -17.3. Output never passes -1.00 dBFS, and mono tabs play on both channels |
+| The release zip is a working extension | CI extracts it and loads it in Chromium: the service worker starts, the popup's target setting is saved, and `leveler.wasm` compiles under the extension's CSP. Capturing a tab needs a real toolbar click, so that step is not covered |
 
 **Not verified yet:** listening to a real tab in desktop Chrome. The real `tabCapture` path needs a click on the toolbar icon, which the headless test can't make. It has also not been through Chrome Web Store review.
 

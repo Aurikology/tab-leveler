@@ -1,0 +1,41 @@
+name: release
+
+# A pushed v* tag builds the WASM from source, runs every test, and publishes a release with the
+# tested zip attached. The release notes are the tag's own message.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag matches the manifest version
+        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version extension/manifest.json)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Native DSP build and tests
+        run: bash dsp/build.sh
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: "7.0.0"
+      - name: WASM build and parity with the native build
+        run: bash dsp/build-wasm.sh
+      - name: Extension tests, including the packed zip
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          git for-each-ref "refs/tags/$GITHUB_REF_NAME" --format='%(contents:body)' > notes.md
+          (cd dist && sha256sum *.zip) | sed 's/^/    /' >> notes.md
+          gh release create "$GITHUB_REF_NAME" dist/*.zip --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
